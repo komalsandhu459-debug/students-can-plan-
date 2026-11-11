@@ -1,0 +1,74 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() <= 128
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.username is string && data.username.size() > 0 && data.username.size() <= 50
+        && data.role in ['student', 'classmate'];
+    }
+
+    function isValidChecklistItem(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.userId is string && data.userId.size() <= 128
+        && data.className is string && data.className.size() > 0 && data.className.size() <= 50
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.dueDate is string && data.dueDate.size() <= 20
+        && data.allocatedHours is number && data.allocatedHours >= 0 && data.allocatedHours <= 24
+        && data.priority in ['CRITICAL', 'NORMAL', 'BONUS']
+        && data.completed is bool;
+    }
+
+    // User profile document
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().userId == userId;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().userId == userId;
+      allow delete: if isOwner(userId);
+
+      // Checklist tasks subcollection
+      match /checklistItems/{itemId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(itemId)
+          && isValidChecklistItem(incoming())
+          && incoming().userId == userId;
+        allow update: if isOwner(userId)
+          && isValidId(itemId)
+          && isValidChecklistItem(incoming())
+          && incoming().userId == userId;
+        allow delete: if isOwner(userId)
+          && isValidId(itemId);
+      }
+    }
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile information and planner settings",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Display name of the student"
+        },
+        "username": {
+          "type": "string",
+          "maxLength": 50,
+          "pattern": "^[a-zA-Z0-9_]+$",
+          "description": "Unique username"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 150,
+          "description": "User email address"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "classmate"],
+          "description": "Role in the study planner"
+        },
+        "plannerTitle": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Customized planner title"
+        },
+        "plannerTagline": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Customized banner tagline"
+        },
+        "dailyHoursTarget": {
+          "type": "number",
+          "description": "Target daily study hours"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": ["userId", "name", "username", "role", "createdAt"]
+    },
+    "ChecklistItem": {
+      "title": "ChecklistItem",
+      "description": "A scheduled study task or assignment",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Unique task ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner student UID"
+        },
+        "className": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "Class code, e.g. CS 106B"
+        },
+        "classColor": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Hex color code"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Title or topic of assignment"
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Due date in YYYY-MM-DD"
+        },
+        "allocatedHours": {
+          "type": "number",
+          "description": "Estimated study hours needed"
+        },
+        "scheduledDay": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "Allocated day (Today, Tomorrow, etc.)"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["CRITICAL", "NORMAL", "BONUS"],
+          "description": "Priority level"
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether task is completed"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional study tips or reminders"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": ["id", "userId", "className", "title", "dueDate", "allocatedHours", "priority", "completed"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Public and personal profile data for the student"
+    },
+    "/users/{userId}/checklistItems/{itemId}": {
+      "schema": "ChecklistItem",
+      "description": "Checklist study items owned by the student"
+    }
+  }
+}
