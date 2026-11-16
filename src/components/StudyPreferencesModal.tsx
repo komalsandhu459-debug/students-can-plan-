@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Sparkles,
   Calendar,
@@ -46,6 +46,8 @@ interface StudyPreferencesModalProps {
   totalTaskHoursNeeded: number;
   totalPendingTasks: number;
   deficitWarnings: DeficitWarning[];
+  plannerTitle?: string;
+  onRenamePlanner?: (newTitle: string) => void;
 }
 
 const DAY_LABELS = [
@@ -66,6 +68,8 @@ export const StudyPreferencesModal: React.FC<StudyPreferencesModalProps> = ({
   totalTaskHoursNeeded,
   totalPendingTasks,
   deficitWarnings,
+  plannerTitle,
+  onRenamePlanner,
 }) => {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
 
@@ -77,6 +81,23 @@ export const StudyPreferencesModal: React.FC<StudyPreferencesModalProps> = ({
   );
   const [dailyHours, setDailyHours] = useState<number>(preferences.dailyHours || 4.0);
   const [planningMode, setPlanningMode] = useState<'SUGGESTED' | 'MANUAL'>(preferences.planningMode || 'SUGGESTED');
+  const [isRenamingPlanner, setIsRenamingPlanner] = useState(false);
+  const [localPlannerTitle, setLocalPlannerTitle] = useState(plannerTitle || 'Study Planner');
+
+  useEffect(() => {
+    if (isOpen) {
+      setPacing(preferences.pacing || 'EARLY_REGULAR');
+      setSessionLength(preferences.sessionLength || 'STANDARD');
+      setAvailableDays(
+        preferences.availableDays?.length ? preferences.availableDays : [1, 2, 3, 4, 5, 6]
+      );
+      setDailyHours(preferences.dailyHours || 4.0);
+      setPlanningMode(preferences.planningMode || 'SUGGESTED');
+      setLocalPlannerTitle(plannerTitle || 'Study Planner');
+      setIsRenamingPlanner(false);
+      setStep(1);
+    }
+  }, [isOpen, preferences, plannerTitle]);
 
   // Calculate projected weekly capacity based on selected days and daily hours
   const weeklyCapacity = useMemo(() => {
@@ -108,6 +129,9 @@ export const StudyPreferencesModal: React.FC<StudyPreferencesModalProps> = ({
   };
 
   const handleComplete = (applySuggested: boolean) => {
+    if (onRenamePlanner && localPlannerTitle.trim() && localPlannerTitle.trim() !== plannerTitle) {
+      onRenamePlanner(localPlannerTitle.trim());
+    }
     onSavePreferences(
       {
         pacing,
@@ -125,42 +149,42 @@ export const StudyPreferencesModal: React.FC<StudyPreferencesModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-150">
-      <div className="bg-[#0D121F] text-slate-100 rounded-2xl border border-cyan-500/40 w-full max-w-xl p-5 sm:p-6 shadow-[0_0_40px_rgba(0,240,255,0.25)] flex flex-col max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-150">
+      <div className="bg-[#111724] text-slate-100 rounded-2xl border border-slate-700 w-full max-w-xl p-5 sm:p-6 shadow-2xl flex flex-col max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 to-pink-500 p-[1.5px] shadow-[0_0_15px_rgba(0,240,255,0.3)]">
-              <div className="w-full h-full bg-[#07090E] rounded-[10px] flex items-center justify-center">
-                <Compass className="w-4 h-4 text-cyan-400" />
-              </div>
+            <div className="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center">
+              <Compass className="w-4 h-4 text-sky-400" />
             </div>
             <div>
-              <h3 className="text-sm font-black tracking-wider text-cyan-300 uppercase flex items-center gap-1.5">
-                <span>Personalized Study Setup</span>
+              <h3 className="text-sm font-bold text-white">
+                Study preferences
               </h3>
-              <p className="text-[10px] text-slate-400">
-                Tailor anti-cramming algorithms to your schedule, pacing, and workload
+              <p className="text-[11px] text-slate-400">
+                Set your pacing, session length, and weekly study hours
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close preferences"
             className="text-slate-400 hover:text-white p-1 rounded cursor-pointer"
-            title="Close setup"
+            title="Close preferences"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Step Indicator Tabs */}
-        <div className="grid grid-cols-4 gap-1.5 py-3 border-b border-slate-800/80 text-[11px] font-bold">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 py-3 border-b border-slate-800/80 text-[11px] font-semibold">
           <button
             type="button"
             onClick={() => setStep(1)}
-            className={`py-1.5 px-2 rounded-lg text-center transition-all cursor-pointer ${
+            className={`py-1.5 px-2 rounded-lg text-center transition-colors cursor-pointer ${
               step === 1
-                ? 'bg-cyan-500 text-slate-950 font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]'
+                ? 'bg-sky-500 text-slate-950 font-semibold'
                 : 'bg-slate-900 text-slate-400 hover:text-white'
             }`}
           >
@@ -169,9 +193,9 @@ export const StudyPreferencesModal: React.FC<StudyPreferencesModalProps> = ({
           <button
             type="button"
             onClick={() => setStep(2)}
-            className={`py-1.5 px-2 rounded-lg text-center transition-all cursor-pointer ${
+            className={`py-1.5 px-2 rounded-lg text-center transition-colors cursor-pointer ${
               step === 2
-                ? 'bg-cyan-500 text-slate-950 font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]'
+                ? 'bg-sky-500 text-slate-950 font-semibold'
                 : 'bg-slate-900 text-slate-400 hover:text-white'
             }`}
           >
@@ -180,24 +204,24 @@ export const StudyPreferencesModal: React.FC<StudyPreferencesModalProps> = ({
           <button
             type="button"
             onClick={() => setStep(3)}
-            className={`py-1.5 px-2 rounded-lg text-center transition-all cursor-pointer ${
+            className={`py-1.5 px-2 rounded-lg text-center transition-colors cursor-pointer ${
               step === 3
-                ? 'bg-cyan-500 text-slate-950 font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]'
+                ? 'bg-sky-500 text-slate-950 font-semibold'
                 : 'bg-slate-900 text-slate-400 hover:text-white'
             }`}
           >
-            3. Days & Time
+            3. Days &amp; Time
           </button>
           <button
             type="button"
             onClick={() => setStep(4)}
-            className={`py-1.5 px-2 rounded-lg text-center transition-all cursor-pointer ${
+            className={`py-1.5 px-2 rounded-lg text-center transition-colors cursor-pointer ${
               step === 4
-                ? 'bg-gradient-to-r from-pink-500 to-purple-600 text-white font-black shadow-[0_0_10px_rgba(255,0,127,0.4)]'
+                ? 'bg-sky-500 text-slate-950 font-semibold'
                 : 'bg-slate-900 text-slate-400 hover:text-white'
             }`}
           >
-            4. Suggested Plan
+            4. Summary
           </button>
         </div>
 
@@ -207,94 +231,100 @@ export const StudyPreferencesModal: React.FC<StudyPreferencesModalProps> = ({
           {step === 1 && (
             <div className="space-y-3 animate-in fade-in duration-150">
               <div>
-                <h4 className="text-xs font-black uppercase text-cyan-300 tracking-wider">
-                  How do you prefer to tackle deadlines?
+                <h4 className="text-xs font-semibold text-white">
+                  How do you prefer to prepare for deadlines?
                 </h4>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  The anti-cram engine uses this to decide when study blocks should be scheduled.
+                  Choose when you want study blocks scheduled before each due date.
                 </p>
               </div>
 
               <div className="space-y-2.5">
                 {/* Option 1: Early & Steady */}
-                <div
+                <button
+                  type="button"
                   onClick={() => setPacing('EARLY_REGULAR')}
-                  className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
+                  aria-pressed={pacing === 'EARLY_REGULAR'}
+                  className={`w-full text-left p-3.5 rounded-xl border cursor-pointer transition-colors ${
                     pacing === 'EARLY_REGULAR'
-                      ? 'bg-cyan-950/40 border-cyan-400 shadow-[0_0_15px_rgba(0,240,255,0.2)]'
+                      ? 'bg-sky-500/10 border-sky-500/60'
                       : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
                   }`}
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-lg bg-cyan-500/20 text-cyan-300 flex items-center justify-center font-bold text-xs">
-                        A
+                      <span className="w-6 h-6 rounded-lg bg-sky-500/15 text-sky-300 flex items-center justify-center font-semibold text-xs shrink-0">
+                        1
                       </span>
-                      <span className="font-bold text-white text-xs">
-                        Start Early & Study Regularly (Distributed Practice)
+                      <span className="font-semibold text-white text-xs">
+                        Start early &amp; study steadily
                       </span>
                     </div>
-                    {pacing === 'EARLY_REGULAR' && <Check className="w-4 h-4 text-cyan-400" />}
+                    {pacing === 'EARLY_REGULAR' && <Check className="w-4 h-4 text-sky-400 shrink-0" />}
                   </div>
                   <p className="text-[11px] text-slate-300 mt-1 pl-8">
-                    Spreads study blocks over multiple days in advance. Keeps daily hours small, cements memory through sleep consolidation, and virtually eliminates stress before exams.
+                    Schedules study blocks earlier before due dates within your daily hour limit.
                   </p>
-                  <div className="mt-2 pl-8 flex items-center gap-2 text-[10px] text-cyan-300 font-mono">
-                    <span className="px-1.5 py-0.5 rounded bg-cyan-950 border border-cyan-800 font-bold">
-                      Recommended for Midterms & Finals
+                  <div className="mt-2 pl-8 flex items-center gap-2 text-[10px] text-sky-300">
+                    <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 font-medium">
+                      Recommended for midterms &amp; finals
                     </span>
                   </div>
-                </div>
+                </button>
 
                 {/* Option 2: Balanced */}
-                <div
+                <button
+                  type="button"
                   onClick={() => setPacing('BALANCED')}
-                  className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
+                  aria-pressed={pacing === 'BALANCED'}
+                  className={`w-full text-left p-3.5 rounded-xl border cursor-pointer transition-colors ${
                     pacing === 'BALANCED'
-                      ? 'bg-pink-950/40 border-pink-400 shadow-[0_0_15px_rgba(255,0,127,0.2)]'
+                      ? 'bg-sky-500/10 border-sky-500/60'
                       : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
                   }`}
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-lg bg-pink-500/20 text-pink-300 flex items-center justify-center font-bold text-xs">
-                        B
+                      <span className="w-6 h-6 rounded-lg bg-slate-800 text-slate-300 flex items-center justify-center font-semibold text-xs shrink-0">
+                        2
                       </span>
-                      <span className="font-bold text-white text-xs">
-                        Balanced Academic Lead-Time
+                      <span className="font-semibold text-white text-xs">
+                        Balanced lead-time
                       </span>
                     </div>
-                    {pacing === 'BALANCED' && <Check className="w-4 h-4 text-pink-400" />}
+                    {pacing === 'BALANCED' && <Check className="w-4 h-4 text-sky-400 shrink-0" />}
                   </div>
                   <p className="text-[11px] text-slate-300 mt-1 pl-8">
-                    Starts prep 3–5 days prior to deadlines. Ramps up study hours smoothly without over-committing too early or leaving everything to the last minute.
+                    Starts reviewing 3–5 days before deadlines and builds momentum smoothly without starting too far ahead.
                   </p>
-                </div>
+                </button>
 
                 {/* Option 3: Closer to Deadlines */}
-                <div
+                <button
+                  type="button"
                   onClick={() => setPacing('DEADLINE_PROXIMAL')}
-                  className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
+                  aria-pressed={pacing === 'DEADLINE_PROXIMAL'}
+                  className={`w-full text-left p-3.5 rounded-xl border cursor-pointer transition-colors ${
                     pacing === 'DEADLINE_PROXIMAL'
-                      ? 'bg-amber-950/40 border-amber-400 shadow-[0_0_15px_rgba(255,230,0,0.2)]'
+                      ? 'bg-sky-500/10 border-sky-500/60'
                       : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
                   }`}
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-300 flex items-center justify-center font-bold text-xs">
-                        C
+                      <span className="w-6 h-6 rounded-lg bg-slate-800 text-slate-300 flex items-center justify-center font-semibold text-xs shrink-0">
+                        3
                       </span>
-                      <span className="font-bold text-white text-xs">
-                        Focused Sprint (Closer to Deadlines)
+                      <span className="font-semibold text-white text-xs">
+                        Closer to deadlines
                       </span>
                     </div>
-                    {pacing === 'DEADLINE_PROXIMAL' && <Check className="w-4 h-4 text-amber-400" />}
+                    {pacing === 'DEADLINE_PROXIMAL' && <Check className="w-4 h-4 text-sky-400 shrink-0" />}
                   </div>
                   <p className="text-[11px] text-slate-300 mt-1 pl-8">
-                    Focuses heaviest study sessions in the final 2–3 days before due dates. Maintains strict daily hour caps to prevent all-nighters while matching high-adrenaline focus.
+                    Schedules most study blocks 2–3 days before due dates while still respecting your daily hour limit.
                   </p>
-                </div>
+                </button>
               </div>
             </div>
           )}
@@ -303,77 +333,83 @@ export const StudyPreferencesModal: React.FC<StudyPreferencesModalProps> = ({
           {step === 2 && (
             <div className="space-y-3 animate-in fade-in duration-150">
               <div>
-                <h4 className="text-xs font-black uppercase text-cyan-300 tracking-wider">
-                  What study session length works best for your brain?
+                <h4 className="text-xs font-semibold text-white">
+                  How long do you like to study in one sitting?
                 </h4>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Helps size individual study tasks and breaks throughout your day.
+                  Pick the session length that fits how you focus best.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div
+                <button
+                  type="button"
                   onClick={() => setSessionLength('SHORT')}
-                  className={`p-3 rounded-xl border cursor-pointer transition-all flex flex-col justify-between ${
+                  aria-pressed={sessionLength === 'SHORT'}
+                  className={`text-left p-3.5 rounded-xl border cursor-pointer transition-colors flex flex-col justify-between ${
                     sessionLength === 'SHORT'
-                      ? 'bg-cyan-950/40 border-cyan-400 shadow-[0_0_12px_rgba(0,240,255,0.25)]'
+                      ? 'bg-sky-500/10 border-sky-500/60'
                       : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
                   }`}
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-lg">⏱️</span>
-                      {sessionLength === 'SHORT' && <Check className="w-3.5 h-3.5 text-cyan-400" />}
+                    <div className="flex items-center justify-between mb-2">
+                      <Clock className="w-4 h-4 text-sky-400" />
+                      {sessionLength === 'SHORT' && <Check className="w-3.5 h-3.5 text-sky-400" />}
                     </div>
-                    <div className="font-bold text-white text-xs">Short & Focused</div>
-                    <div className="text-[10px] text-cyan-300 font-mono mt-0.5">30–45 min sprints</div>
-                    <p className="text-[10px] text-slate-400 mt-2">
-                      Pomodoro style. High intensity, frequent 5-minute rest breaks, great for preventing mental fatigue.
+                    <div className="font-semibold text-white text-xs">Short sprints</div>
+                    <div className="text-[11px] text-sky-300 font-mono mt-0.5">30–45 min</div>
+                    <p className="text-[11px] text-slate-400 mt-2">
+                      Quick focused blocks with regular breaks to stay fresh.
                     </p>
                   </div>
-                </div>
+                </button>
 
-                <div
+                <button
+                  type="button"
                   onClick={() => setSessionLength('STANDARD')}
-                  className={`p-3 rounded-xl border cursor-pointer transition-all flex flex-col justify-between ${
+                  aria-pressed={sessionLength === 'STANDARD'}
+                  className={`text-left p-3.5 rounded-xl border cursor-pointer transition-colors flex flex-col justify-between ${
                     sessionLength === 'STANDARD'
-                      ? 'bg-pink-950/40 border-pink-400 shadow-[0_0_12px_rgba(255,0,127,0.25)]'
+                      ? 'bg-sky-500/10 border-sky-500/60'
                       : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
                   }`}
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-lg">📖</span>
-                      {sessionLength === 'STANDARD' && <Check className="w-3.5 h-3.5 text-pink-400" />}
+                    <div className="flex items-center justify-between mb-2">
+                      <BookOpen className="w-4 h-4 text-sky-400" />
+                      {sessionLength === 'STANDARD' && <Check className="w-3.5 h-3.5 text-sky-400" />}
                     </div>
-                    <div className="font-bold text-white text-xs">Standard Collegiate</div>
-                    <div className="text-[10px] text-pink-300 font-mono mt-0.5">60–90 min blocks</div>
-                    <p className="text-[10px] text-slate-400 mt-2">
-                      Standard university lecture format. Enough time to solve problem sets or write full paper drafts.
+                    <div className="font-semibold text-white text-xs">Standard blocks</div>
+                    <div className="text-[11px] text-sky-300 font-mono mt-0.5">60–90 min</div>
+                    <p className="text-[11px] text-slate-400 mt-2">
+                      Long enough to finish a problem set or reading assignment.
                     </p>
                   </div>
-                </div>
+                </button>
 
-                <div
+                <button
+                  type="button"
                   onClick={() => setSessionLength('DEEP_WORK')}
-                  className={`p-3 rounded-xl border cursor-pointer transition-all flex flex-col justify-between ${
+                  aria-pressed={sessionLength === 'DEEP_WORK'}
+                  className={`text-left p-3.5 rounded-xl border cursor-pointer transition-colors flex flex-col justify-between ${
                     sessionLength === 'DEEP_WORK'
-                      ? 'bg-purple-950/40 border-purple-400 shadow-[0_0_12px_rgba(176,38,255,0.25)]'
+                      ? 'bg-sky-500/10 border-sky-500/60'
                       : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
                   }`}
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-lg">🧠</span>
-                      {sessionLength === 'DEEP_WORK' && <Check className="w-3.5 h-3.5 text-purple-400" />}
+                    <div className="flex items-center justify-between mb-2">
+                      <Calendar className="w-4 h-4 text-sky-400" />
+                      {sessionLength === 'DEEP_WORK' && <Check className="w-3.5 h-3.5 text-sky-400" />}
                     </div>
-                    <div className="font-bold text-white text-xs">Deep Work Flow</div>
-                    <div className="text-[10px] text-purple-300 font-mono mt-0.5">2–3+ hour marathons</div>
-                    <p className="text-[10px] text-slate-400 mt-2">
-                      Immersion mode. Zero distraction, minimal context switching, best for coding projects and lab reports.
+                    <div className="font-semibold text-white text-xs">Long sessions</div>
+                    <div className="text-[11px] text-sky-300 font-mono mt-0.5">2–3+ hours</div>
+                    <p className="text-[11px] text-slate-400 mt-2">
+                      Extended uninterrupted blocks for labs, essays, or projects.
                     </p>
                   </div>
-                </div>
+                </button>
               </div>
             </div>
           )}
@@ -382,81 +418,82 @@ export const StudyPreferencesModal: React.FC<StudyPreferencesModalProps> = ({
           {step === 3 && (
             <div className="space-y-4 animate-in fade-in duration-150">
               <div>
-                <h4 className="text-xs font-black uppercase text-cyan-300 tracking-wider">
+                <h4 className="text-xs font-semibold text-white">
                   Which days and hours are you available to study?
                 </h4>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Tasks will ONLY be scheduled on your active study days, respecting rest days.
+                  Study blocks are only scheduled on your selected study days.
                 </p>
               </div>
 
               {/* Day selection pills */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-300">Select Available Days:</label>
-                  <div className="flex items-center gap-1.5 text-[10px]">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <label className="text-xs font-medium text-slate-300">Available days</label>
+                  <div className="flex items-center gap-1.5 text-[11px] flex-wrap">
                     <button
                       type="button"
                       onClick={() => handleApplyPresetDays('weekdays')}
-                      className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-400 hover:text-white cursor-pointer"
+                      className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
                     >
-                      Weekdays Only
+                      Weekdays
                     </button>
                     <button
                       type="button"
                       onClick={() => handleApplyPresetDays('balanced')}
-                      className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-400 hover:text-white cursor-pointer"
+                      className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
                     >
                       Mon–Sat
                     </button>
                     <button
                       type="button"
                       onClick={() => handleApplyPresetDays('all')}
-                      className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-400 hover:text-white cursor-pointer"
+                      className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
                     >
-                      All 7 Days
+                      All 7 days
                     </button>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-7 gap-1.5">
+                <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                   {DAY_LABELS.map((d) => {
                     const isSelected = availableDays.includes(d.dayIndex);
                     return (
                       <button
                         key={d.dayIndex}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => toggleDay(d.dayIndex)}
-                        className={`py-2 px-1 rounded-xl text-center text-xs font-bold transition-all cursor-pointer flex flex-col items-center gap-1 ${
+                        className={`py-2 px-0.5 rounded-xl text-center text-xs font-semibold transition-colors cursor-pointer flex flex-col items-center gap-1 ${
                           isSelected
-                            ? 'bg-gradient-to-b from-cyan-500/25 to-blue-600/30 text-cyan-200 border border-cyan-400/80 shadow-[0_0_12px_rgba(0,240,255,0.25)]'
-                            : 'bg-slate-900/60 text-slate-500 border border-slate-800 hover:border-slate-700'
+                            ? 'bg-sky-500/15 text-sky-200 border border-sky-500/60'
+                            : 'bg-slate-900/60 text-slate-400 border border-slate-800 hover:border-slate-700'
                         }`}
                       >
-                        <span className="text-[11px] font-black">{d.short}</span>
-                        <span
-                          className={`w-2 h-2 rounded-full ${
-                            isSelected ? 'bg-cyan-400' : 'bg-slate-800'
-                          }`}
-                        ></span>
+                        <span className="text-[10px] sm:text-[11px]">{d.short}</span>
+                        {isSelected ? (
+                          <Check className="w-3 h-3 text-sky-400" />
+                        ) : (
+                          <span className="text-[10px] text-slate-500">Off</span>
+                        )}
                       </button>
                     );
                   })}
                 </div>
-                <p className="text-[10px] text-slate-500">
-                  {availableDays.length} active study days selected per week ({7 - availableDays.length} rest days).
+                <p className="text-[11px] text-slate-500">
+                  {availableDays.length} study days per week ({7 - availableDays.length} rest days).
                 </p>
               </div>
 
               {/* Daily Target Capacity Slider */}
               <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-200 flex items-center gap-1.5">
-                    <Sliders className="w-3.5 h-3.5 text-cyan-400" />
-                    Available Hours on Study Days:
+                  <span className="font-medium text-slate-200 flex items-center gap-1.5">
+                    <Sliders className="w-3.5 h-3.5 text-sky-400" />
+                    Hours available on study days
                   </span>
-                  <span className="font-mono font-bold text-cyan-300 bg-cyan-950 px-2 py-0.5 rounded border border-cyan-800">
-                    {dailyHours} Hours / Day
+                  <span className="font-mono font-semibold text-sky-300 bg-slate-800 px-2 py-0.5 rounded border border-slate-700">
+                    {dailyHours}h / day
                   </span>
                 </div>
                 <input
@@ -466,24 +503,26 @@ export const StudyPreferencesModal: React.FC<StudyPreferencesModalProps> = ({
                   step="0.5"
                   value={dailyHours}
                   onChange={(e) => setDailyHours(parseFloat(e.target.value))}
-                  className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                  className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-sky-400"
                 />
                 <div className="flex items-center justify-between text-[10px] text-slate-500">
-                  <span>1 Hour (Light)</span>
-                  <span>4 Hours (Typical Full-Time)</span>
-                  <span>8 Hours (Intensive)</span>
+                  <span>1h (Light)</span>
+                  <span>4h (Full-time)</span>
+                  <span>8h (Intensive)</span>
                 </div>
               </div>
 
               {/* Weekly Budget Summary Strip */}
-              <div className="p-3 rounded-xl bg-[#090D18] border border-cyan-500/20 flex items-center justify-between text-xs">
+              <div className="p-3 rounded-xl bg-[#0B0F17] border border-slate-800 flex items-center justify-between text-xs">
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Weekly Study Capacity</span>
-                  <span className="text-base font-black text-cyan-300">{weeklyCapacity} Hours / Week</span>
+                  <span className="text-[11px] text-slate-400 block">Weekly study capacity</span>
+                  <span className="text-base font-bold text-white">{weeklyCapacity}h / week</span>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Current Course Load</span>
-                  <span className="text-base font-black text-pink-300">{totalTaskHoursNeeded} Hours Needed</span>
+                  <span className="text-[11px] text-slate-400 block">
+                    Pending ({totalPendingTasks} {totalPendingTasks === 1 ? 'assignment/exam' : 'assignments & exams'})
+                  </span>
+                  <span className="text-base font-bold text-sky-300">{totalTaskHoursNeeded}h needed</span>
                 </div>
               </div>
             </div>
@@ -493,23 +532,23 @@ export const StudyPreferencesModal: React.FC<StudyPreferencesModalProps> = ({
           {step === 4 && (
             <div className="space-y-4 animate-in fade-in duration-150">
               <div>
-                <h4 className="text-xs font-black uppercase text-cyan-300 tracking-wider">
-                  Workload Feasibility & Suggested Plan
+                <h4 className="text-xs font-semibold text-white">
+                  Workload Check &amp; Schedule Summary
                 </h4>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Here is how your study personality pairs with your upcoming assignments and exams:
+                  Review whether your study hours fit your upcoming deadlines.
                 </p>
               </div>
 
               {/* Feasibility Alert Box */}
               {hasDeficit ? (
-                <div className="p-3.5 rounded-xl bg-pink-950/60 border border-pink-500/50 space-y-2">
-                  <div className="flex items-start gap-2 text-pink-300">
-                    <AlertTriangle className="w-4 h-4 text-pink-400 shrink-0 mt-0.5" />
+                <div className="p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/40 space-y-2">
+                  <div className="flex items-start gap-2 text-rose-200">
+                    <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
                     <div>
-                      <div className="font-bold text-xs">Time Deficit Flagged Ahead of Deadlines!</div>
+                      <div className="font-semibold text-xs">Not enough hours before {deficitWarnings.length} deadline(s)</div>
                       <p className="text-[11px] text-slate-300 mt-0.5">
-                        Based on your available study days ({availableDays.length} days/week at {dailyHours}h/day), you do not have enough available hours before {deficitWarnings.length} upcoming assignment deadline(s).
+                        At {availableDays.length} days/week and {dailyHours}h/day, upcoming work exceeds your available hours before due dates.
                       </p>
                     </div>
                   </div>
@@ -519,44 +558,44 @@ export const StudyPreferencesModal: React.FC<StudyPreferencesModalProps> = ({
                       {deficitWarnings.map((warn) => (
                         <div
                           key={warn.taskId}
-                          className="p-2 rounded-lg bg-slate-950/80 border border-pink-500/30 text-[11px] flex items-center justify-between"
+                          className="p-2 rounded-lg bg-slate-950/80 border border-rose-500/30 text-[11px] flex items-center justify-between gap-2"
                         >
-                          <div>
-                            <span className="font-bold text-white">{warn.className}: </span>
+                          <div className="min-w-0">
+                            <span className="font-semibold text-white">{warn.className}: </span>
                             <span className="text-slate-300">{warn.title}</span>
                             <span className="text-[10px] text-slate-500 block">
-                              Due: {warn.dueDate} · Needs {warn.allocatedHours}h prep
+                              Due {warn.dueDate} · Needs {warn.allocatedHours}h
                             </span>
                           </div>
-                          <span className="text-[10px] font-black text-pink-400 bg-pink-950 px-2 py-0.5 rounded border border-pink-800 shrink-0">
-                            Deficit: -{warn.deficitHours.toFixed(1)}h
+                          <span className="text-[10px] font-semibold text-rose-300 bg-rose-950 px-2 py-0.5 rounded border border-rose-800 shrink-0">
+                            -{warn.deficitHours.toFixed(1)}h
                           </span>
                         </div>
                       ))}
                     </div>
                   )}
 
-                  <div className="text-[11px] text-pink-200/90 pt-1">
-                    <strong>Suggested Remedy:</strong> Increase your daily capacity to {(dailyHours + 1.0).toFixed(1)}h or add 1 more day to your study schedule to avoid cramming.
+                  <div className="text-[11px] text-rose-200/90 pt-1">
+                    <strong>Tip:</strong> Increase your daily limit to {(dailyHours + 1.0).toFixed(1)}h or add another study day.
                   </div>
                 </div>
               ) : isTight ? (
-                <div className="p-3.5 rounded-xl bg-amber-950/50 border border-amber-500/50 flex items-start gap-2 text-amber-200 text-xs">
-                  <Flame className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div className="p-3.5 rounded-xl bg-amber-950/40 border border-amber-500/40 flex items-start gap-2 text-amber-200 text-xs">
+                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                   <div>
-                    <div className="font-bold">Tight Schedule, But Achievable</div>
+                    <div className="font-semibold">Tight weekly schedule</div>
                     <p className="text-[11px] text-slate-300 mt-0.5">
-                      Your course load takes up nearly all of your {weeklyCapacity}h weekly budget. Sticking to your daily target will ensure you finish on time with zero last-minute rush.
+                      Your pending tasks use most of your {weeklyCapacity}h weekly capacity, leaving limited buffer time before deadlines.
                     </p>
                   </div>
                 </div>
               ) : (
-                <div className="p-3.5 rounded-xl bg-emerald-950/50 border border-emerald-500/40 flex items-start gap-2 text-emerald-200 text-xs">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-start gap-2 text-slate-100 text-xs">
+                  <CheckCircle2 className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
                   <div>
-                    <div className="font-bold">Healthy & Sustainable Study Plan!</div>
+                    <div className="font-semibold">Within weekly capacity</div>
                     <p className="text-[11px] text-slate-300 mt-0.5">
-                      Great balance! You have {weeklyCapacity}h available capacity for {totalTaskHoursNeeded}h of required coursework. You have built-in buffer time for rest and unexpected delays.
+                      Your weekly limit ({weeklyCapacity}h) covers {totalTaskHoursNeeded}h of upcoming estimated study time.
                     </p>
                   </div>
                 </div>
@@ -564,80 +603,80 @@ export const StudyPreferencesModal: React.FC<StudyPreferencesModalProps> = ({
 
               {/* Preferences Summary Recap Card */}
               <div className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs space-y-2">
-                <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">
-                  Active Configuration Profile
+                <span className="text-[11px] font-medium text-slate-400 block">
+                  Your settings
                 </span>
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
                   <div>
-                    <span className="text-slate-500 block">Pacing Style:</span>
-                    <span className="font-bold text-cyan-300">
+                    <span className="text-slate-500 block">Pacing</span>
+                    <span className="font-semibold text-slate-200">
                       {pacing === 'EARLY_REGULAR'
-                        ? '⚡ Start Early & Steady'
+                        ? 'Early & Steady'
                         : pacing === 'BALANCED'
-                        ? '⚖️ Balanced Lead-Time'
-                        : '🎯 Closer to Deadlines'}
+                        ? 'Balanced Lead-Time'
+                        : 'Closer to Deadlines'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-500 block">Session Length:</span>
-                    <span className="font-bold text-pink-300">
+                    <span className="text-slate-500 block">Session length</span>
+                    <span className="font-semibold text-slate-200">
                       {sessionLength === 'SHORT'
-                        ? '30-45 min (Pomodoro)'
+                        ? '30–45 min sprints'
                         : sessionLength === 'STANDARD'
-                        ? '60-90 min (Standard)'
-                        : '2-3+ hours (Deep Work)'}
+                        ? '60–90 min blocks'
+                        : '2–3+ hour sessions'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-500 block">Active Study Days:</span>
-                    <span className="font-bold text-slate-200">
-                      {availableDays.length === 7 ? 'Every Day' : `${availableDays.length} Days/Week`}
+                    <span className="text-slate-500 block">Study days</span>
+                    <span className="font-semibold text-slate-200">
+                      {availableDays.length === 7 ? 'Every day' : `${availableDays.length} days/week`}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-500 block">Daily Target Cap:</span>
-                    <span className="font-bold text-slate-200">{dailyHours} Hours/Day</span>
+                    <span className="text-slate-500 block">Daily limit</span>
+                    <span className="font-semibold text-slate-200">{dailyHours}h / day</span>
                   </div>
                 </div>
               </div>
 
               {/* Mode Selection */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-300">Choose Planning Approach:</label>
+                <label className="text-xs font-medium text-slate-300">Scheduling mode</label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setPlanningMode('SUGGESTED')}
-                    className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all ${
+                    className={`p-2.5 rounded-xl border text-left cursor-pointer transition-colors ${
                       planningMode === 'SUGGESTED'
-                        ? 'bg-cyan-950/40 border-cyan-400 text-cyan-200 shadow-[0_0_12px_rgba(0,240,255,0.25)]'
-                        : 'bg-slate-900 border-slate-800 text-slate-400'
+                        ? 'bg-sky-500/10 border-sky-500/60 text-sky-200'
+                        : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    <div className="font-bold text-xs flex items-center justify-between">
-                      <span>✨ Use Suggested Plan</span>
-                      {planningMode === 'SUGGESTED' && <Check className="w-3.5 h-3.5 text-cyan-400" />}
+                    <div className="font-semibold text-xs flex items-center justify-between">
+                      <span>Suggested schedule</span>
+                      {planningMode === 'SUGGESTED' && <Check className="w-3.5 h-3.5 text-sky-400" />}
                     </div>
-                    <div className="text-[10px] text-slate-400 mt-1">
-                      Engine dynamically auto-allocates tasks across your active days.
+                    <div className="text-[11px] text-slate-400 mt-1">
+                      Automatically assigns study days based on your availability.
                     </div>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setPlanningMode('MANUAL')}
-                    className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all ${
+                    className={`p-2.5 rounded-xl border text-left cursor-pointer transition-colors ${
                       planningMode === 'MANUAL'
-                        ? 'bg-pink-950/40 border-pink-400 text-pink-200 shadow-[0_0_12px_rgba(255,0,127,0.25)]'
-                        : 'bg-slate-900 border-slate-800 text-slate-400'
+                        ? 'bg-sky-500/10 border-sky-500/60 text-sky-200'
+                        : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    <div className="font-bold text-xs flex items-center justify-between">
-                      <span>🛠️ Plan Manually</span>
-                      {planningMode === 'MANUAL' && <Check className="w-3.5 h-3.5 text-pink-400" />}
+                    <div className="font-semibold text-xs flex items-center justify-between">
+                      <span>Manual schedule</span>
+                      {planningMode === 'MANUAL' && <Check className="w-3.5 h-3.5 text-sky-400" />}
                     </div>
-                    <div className="text-[10px] text-slate-400 mt-1">
-                      You manually arrange study days while keeping deficit warnings.
+                    <div className="text-[11px] text-slate-400 mt-1">
+                      Keep your current schedule while still seeing time warnings.
                     </div>
                   </button>
                 </div>
@@ -646,13 +685,73 @@ export const StudyPreferencesModal: React.FC<StudyPreferencesModalProps> = ({
           )}
         </div>
 
+        {/* Planner Name Setting */}
+        {onRenamePlanner && (
+          <div className="py-2.5 border-t border-slate-800/80 flex items-center justify-between gap-3 text-xs">
+            {isRenamingPlanner ? (
+              <div className="flex items-center gap-2 w-full">
+                <label className="text-[11px] font-medium text-slate-400 shrink-0">Planner name</label>
+                <input
+                  type="text"
+                  value={localPlannerTitle}
+                  onChange={(e) => setLocalPlannerTitle(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && localPlannerTitle.trim()) {
+                      e.preventDefault();
+                      onRenamePlanner(localPlannerTitle.trim());
+                      setIsRenamingPlanner(false);
+                    }
+                  }}
+                  placeholder="Study Planner"
+                  className="flex-1 min-w-0 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:border-sky-400 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (localPlannerTitle.trim()) {
+                      onRenamePlanner(localPlannerTitle.trim());
+                      setIsRenamingPlanner(false);
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs cursor-pointer"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLocalPlannerTitle(plannerTitle || 'Study Planner');
+                    setIsRenamingPlanner(false);
+                  }}
+                  className="px-2 py-1 text-slate-400 hover:text-slate-200 text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="text-[11px] text-slate-400 truncate">
+                  Planner name: <span className="font-medium text-slate-200">{plannerTitle || 'Study Planner'}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsRenamingPlanner(true)}
+                  className="text-[11px] font-medium text-sky-400 hover:text-sky-300 cursor-pointer shrink-0"
+                >
+                  Rename
+                </button>
+              </>
+            )}
+          </div>
+        )}
+
         {/* Footer Navigation & Actions */}
         <div className="pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
           {step > 1 ? (
             <button
               type="button"
               onClick={() => setStep((prev) => (prev - 1) as any)}
-              className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-slate-600 text-slate-300 text-xs font-bold transition-all cursor-pointer"
+              className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors cursor-pointer"
             >
               Back
             </button>
@@ -660,7 +759,7 @@ export const StudyPreferencesModal: React.FC<StudyPreferencesModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-2 text-slate-500 hover:text-slate-400 text-xs font-semibold cursor-pointer"
+              className="px-3 py-2 text-slate-400 hover:text-slate-200 text-xs font-medium cursor-pointer"
             >
               Cancel
             </button>
@@ -670,9 +769,9 @@ export const StudyPreferencesModal: React.FC<StudyPreferencesModalProps> = ({
             <button
               type="button"
               onClick={() => setStep((prev) => (prev + 1) as any)}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-xs uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(0,240,255,0.4)] flex items-center gap-1.5 cursor-pointer ml-auto"
+              className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer ml-auto"
             >
-              <span>Next Step</span>
+              <span>Next</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           ) : (
@@ -680,17 +779,17 @@ export const StudyPreferencesModal: React.FC<StudyPreferencesModalProps> = ({
               <button
                 type="button"
                 onClick={() => handleComplete(false)}
-                className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-slate-600 text-slate-300 text-xs font-bold transition-all cursor-pointer"
+                className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors cursor-pointer"
               >
-                Save Preferences Only
+                Save preferences
               </button>
               <button
                 type="button"
                 onClick={() => handleComplete(true)}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white font-black text-xs uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(255,0,127,0.4)] cursor-pointer active:scale-95 flex items-center gap-1.5"
+                className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition-colors cursor-pointer flex items-center gap-1.5"
               >
-                <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
-                <span>Apply Suggested Plan</span>
+                <Check className="w-3.5 h-3.5" />
+                <span>Apply schedule</span>
               </button>
             </div>
           )}

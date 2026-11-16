@@ -1,6 +1,6 @@
 {
   "name": "Study Planner",
-  "description": "A tailored study planner to help learners structure revision, track progress, and ace exams.",
+  "description": "A study planner to help students organize deadlines, estimate study hours, and track assignment progress.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
