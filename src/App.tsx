@@ -31,6 +31,7 @@ import {
   Eye,
   EyeOff,
   Key,
+  Database,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -61,6 +62,8 @@ import {
   StudyPreferences,
   DeficitWarning,
 } from './components/StudyPreferencesModal';
+import { SupabaseConnectModal } from './components/SupabaseConnectModal';
+import { isSupabaseConfigured, getSupabase } from './supabase';
 
 interface ChecklistItem {
   id: string;
@@ -362,6 +365,118 @@ export default function App() {
   });
   const [isPreferencesModalOpen, setIsPreferencesModalOpen] = useState(false);
 
+  // Supabase Database connection & live sync state
+  const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
+  const [supabaseConnected, setSupabaseConnected] = useState(() => isSupabaseConfigured());
+
+  // Load tasks from Supabase table if configured
+  const loadFromSupabase = async () => {
+    if (!isSupabaseConfigured()) return;
+    const client = getSupabase();
+    if (!client) return;
+
+    try {
+      const { data, error } = await client
+        .from('checklist_items')
+        .select('*')
+        .order('due_date', { ascending: true });
+
+      if (error) {
+        console.warn('Supabase fetch error:', error.message);
+        return;
+      }
+
+      if (data && data.length > 0) {
+        const loaded: ChecklistItem[] = data.map((d: any) => ({
+          id: d.id,
+          className: d.class_name,
+          classColor: d.class_color || '#00F0FF',
+          title: d.title,
+          dueDate: d.due_date,
+          allocatedHours: Number(d.allocated_hours) || 1.5,
+          scheduledDay: d.scheduled_day || 'Today',
+          priority: d.priority as 'CRITICAL' | 'NORMAL' | 'BONUS',
+          completed: Boolean(d.completed),
+          notes: d.notes || undefined,
+        }));
+        setItems(recalculateAllocations(loaded));
+        setSupabaseConnected(true);
+      }
+    } catch (e) {
+      console.warn('Supabase fetch exception:', e);
+    }
+  };
+
+  // Check Supabase connection on mount
+  useEffect(() => {
+    if (isSupabaseConfigured()) {
+      setSupabaseConnected(true);
+      loadFromSupabase();
+    }
+  }, []);
+
+  // Helper to upsert a task to Supabase
+  const syncTaskToSupabase = async (item: ChecklistItem) => {
+    if (!isSupabaseConfigured()) return;
+    const client = getSupabase();
+    if (!client) return;
+    try {
+      await client.from('checklist_items').upsert({
+        id: item.id,
+        class_name: item.className,
+        class_color: item.classColor,
+        title: item.title,
+        due_date: item.dueDate,
+        allocated_hours: item.allocatedHours,
+        scheduled_day: item.scheduledDay,
+        priority: item.priority,
+        completed: item.completed,
+        notes: item.notes || null,
+        updated_at: new Date().toISOString(),
+      });
+    } catch (e) {
+      console.warn('Supabase upsert error:', e);
+    }
+  };
+
+  // Helper to delete a task from Supabase
+  const deleteTaskFromSupabase = async (id: string) => {
+    if (!isSupabaseConfigured()) return;
+    const client = getSupabase();
+    if (!client) return;
+    try {
+      await client.from('checklist_items').delete().eq('id', id);
+    } catch (e) {
+      console.warn('Supabase delete error:', e);
+    }
+  };
+
+  // Bulk sync all tasks currently in memory to Supabase
+  const handleSyncAllTasksToSupabase = async (): Promise<number> => {
+    const client = getSupabase();
+    if (!client) throw new Error('Supabase client not initialized. Please connect your project first.');
+
+    const payload = items.map((item) => ({
+      id: item.id,
+      class_name: item.className,
+      class_color: item.classColor,
+      title: item.title,
+      due_date: item.dueDate,
+      allocated_hours: item.allocatedHours,
+      scheduled_day: item.scheduledDay,
+      priority: item.priority,
+      completed: item.completed,
+      notes: item.notes || null,
+      updated_at: new Date().toISOString(),
+    }));
+
+    const { error } = await client.from('checklist_items').upsert(payload);
+    if (error) throw error;
+    setSupabaseConnected(true);
+    confetti({ particleCount: 60, spread: 60, origin: { y: 0.6 } });
+    return payload.length;
+  };
+
   // Real-time Firebase Auth listener
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -616,10 +731,12 @@ export default function App() {
 
   const handleToggleCheck = (id: string) => {
     let nextState = false;
+    let targetItem: ChecklistItem | null = null;
     setItems((prev) => {
       const updated = prev.map((item) => {
         if (item.id === id) {
           nextState = !item.completed;
+          targetItem = { ...item, completed: nextState };
           if (nextState) {
             // Arcade victory confetti!
             confetti({
@@ -629,12 +746,16 @@ export default function App() {
               colors: ['#00F0FF', '#FF007F', '#39FF14', '#FFE600'],
             });
           }
-          return { ...item, completed: nextState };
+          return targetItem;
         }
         return item;
       });
       return updated;
     });
+
+    if (targetItem) {
+      syncTaskToSupabase(targetItem);
+    }
 
     if (currentUser?.isCloud && currentUser?.uid) {
       const itemRef = doc(db, 'users', currentUser.uid, 'checklistItems', id);
@@ -685,12 +806,21 @@ export default function App() {
         notes: formNotes.trim() || undefined,
       };
 
+      let editedItem: ChecklistItem | null = null;
       setItems((prev) => {
-        const updated = prev.map((item) =>
-          item.id === editingItemId ? { ...item, ...updatedFields } : item
-        );
+        const updated = prev.map((item) => {
+          if (item.id === editingItemId) {
+            editedItem = { ...item, ...updatedFields };
+            return editedItem;
+          }
+          return item;
+        });
         return recalculateAllocations(updated);
       });
+
+      if (editedItem) {
+        syncTaskToSupabase(editedItem);
+      }
 
       if (currentUser?.isCloud && currentUser?.uid) {
         const itemRef = doc(db, 'users', currentUser.uid, 'checklistItems', editingItemId);
@@ -713,6 +843,7 @@ export default function App() {
         notes: formNotes.trim() || undefined,
       };
       setItems((prev) => recalculateAllocations([...prev, newItem]));
+      syncTaskToSupabase(newItem);
 
       if (currentUser?.isCloud && currentUser?.uid) {
         const itemRef = doc(db, 'users', currentUser.uid, 'checklistItems', newItem.id);
@@ -730,6 +861,7 @@ export default function App() {
 
   const handleDeleteItem = (id: string) => {
     setItems((prev) => recalculateAllocations(prev.filter((i) => i.id !== id)));
+    deleteTaskFromSupabase(id);
 
     if (currentUser?.isCloud && currentUser?.uid) {
       const itemRef = doc(db, 'users', currentUser.uid, 'checklistItems', id);
@@ -1021,6 +1153,26 @@ export default function App() {
                 <span>Cloud Synced</span>
               </span>
             )}
+
+            {/* Supabase Status / Connect Button */}
+            <button
+              type="button"
+              onClick={() => setIsSupabaseModalOpen(true)}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 ${
+                supabaseConnected
+                  ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 shadow-[0_0_12px_rgba(16,185,129,0.25)]'
+                  : 'bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700 hover:border-emerald-500/50 hover:text-emerald-300'
+              }`}
+              title={supabaseConnected ? 'Supabase Database Connected & Synced' : 'Connect to Supabase Database'}
+            >
+              <Database className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="hidden sm:inline">Supabase</span>
+              {supabaseConnected ? (
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              ) : (
+                <span className="text-[10px] text-amber-400 font-semibold px-1 py-0.2 bg-amber-400/10 rounded border border-amber-400/30">Connect</span>
+              )}
+            </button>
 
             <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 shadow-[0_0_10px_rgba(0,240,255,0.2)] hidden sm:flex items-center gap-1.5">
               <Zap className="w-3.5 h-3.5 text-yellow-400 fill-yellow-400 animate-pulse" />
@@ -1715,6 +1867,38 @@ export default function App() {
               </div>
             </div>
 
+            {/* Supabase Database Connection Card */}
+            <div className="mb-4 p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+                  <Database className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <span>Supabase Database</span>
+                    {supabaseConnected && (
+                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/30 text-emerald-300 font-black">
+                        CONNECTED
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {supabaseConnected ? 'Live sync active with PostgreSQL' : 'Connect free Supabase cloud database'}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAuthModalOpen(false);
+                  setIsSupabaseModalOpen(true);
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition-all cursor-pointer"
+              >
+                {supabaseConnected ? 'Settings' : 'Connect'}
+              </button>
+            </div>
+
             <div className="relative flex py-1.5 items-center mb-3">
               <div className="flex-grow border-t border-slate-800"></div>
               <span className="shrink mx-2 text-[10px] uppercase font-bold text-slate-500">or setup student credentials</span>
@@ -2091,6 +2275,18 @@ export default function App() {
         totalTaskHoursNeeded={totalTaskHoursNeeded}
         totalPendingTasks={items.filter((i) => !i.completed).length}
         deficitWarnings={deficitWarnings}
+      />
+
+      {/* Supabase Connection & Configuration Modal */}
+      <SupabaseConnectModal
+        isOpen={isSupabaseModalOpen}
+        onClose={() => setIsSupabaseModalOpen(false)}
+        onConnectionChange={() => {
+          setSupabaseConnected(isSupabaseConfigured());
+          loadFromSupabase();
+        }}
+        currentTasksCount={items.length}
+        onSyncAllTasksToSupabase={handleSyncAllTasksToSupabase}
       />
 
       <footer className="border-t border-slate-800 py-4 text-center text-xs text-slate-500">
