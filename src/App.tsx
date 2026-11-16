@@ -269,12 +269,22 @@ const DEFAULT_USERS: UserProfile[] = [
 ];
 
 export default function App() {
-  // Current user account state - defaults to null so "Sign Up / Log In" is shown
+  // Current user account state - defaults to null so "Sign up/Log in" is shown
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
     const saved = localStorage.getItem('arcade_user_profile');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved) as UserProfile;
+        // Clear legacy auto-seeded demo profiles so returning users see "Sign up/Log in"
+        const isLegacySeededDemo =
+          !parsed.isCloud &&
+          (parsed.username === 'alex_c' || parsed.username === 'maya_p') &&
+          !localStorage.getItem('arcade_explicit_demo_profile');
+        if (isLegacySeededDemo) {
+          localStorage.removeItem('arcade_user_profile');
+          return null;
+        }
+        return parsed;
       } catch (e) {}
     }
     return null;
@@ -996,6 +1006,7 @@ export default function App() {
       await firebaseSignOut(auth);
     }
     localStorage.removeItem('arcade_user_profile');
+    localStorage.removeItem('arcade_explicit_demo_profile');
     setCurrentUser(null);
     setIsAuthModalOpen(false);
   };
@@ -1225,7 +1236,7 @@ export default function App() {
                 title="Sign up for an account or log in"
               >
                 <UserPlus className="w-3.5 h-3.5 text-slate-300" />
-                <span>Sign Up / Log In</span>
+                <span>Sign up/Log in</span>
               </button>
             )}
 
@@ -2166,6 +2177,7 @@ export default function App() {
                       type="button"
                       onClick={() => {
                         setCurrentUser(user);
+                        localStorage.setItem('arcade_explicit_demo_profile', '1');
                         localStorage.setItem('arcade_user_profile', JSON.stringify(user));
                         setIsAuthModalOpen(false);
                       }}
